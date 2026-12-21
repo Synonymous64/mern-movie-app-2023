@@ -1,268 +1,351 @@
-import FavoriteIcon from '@mui/icons-material/Favorite';
-import FavoriteBorderOutlinedIcon from '@mui/icons-material/FavoriteBorderOutlined';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import { LoadingButton } from '@mui/lab';
-import { Box, Button, Chip, Divider, Stack, Typography } from '@mui/material';
-import { useEffect, useState, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { useParams } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import CircularRate from '../components/common/CirculateRate';
-import Container from '../components/common/Container';
-import ImageHeader from '../components/common/ImageHeader';
-import uiConfigs from '../configs/ui.configs';
-import tmdbConfigs from '../api/configs/tmdb.configs';
-import mediaApi from '../api/modules/media.api';
-import favoriteApi from '../api/modules/favorite.api';
-import { setGlobalLoading } from '../redux/features/globalLoadingSlice';
-import { setAuthModalOpen } from '../redux/features/authModalSlice';
-import { addFavorite, removeFavorite } from '../redux/features/userSlice';
-import CastSlide from './CastSlide';
-import MediaVideoSlide from './MediaVideoSlide';
-import BackdropSlide from './BackdropSlide';
-import PosterSlide from './PosterSlide';
-import RecommendationSlide from './RecommendationSlide';
-import MediaSlide from '../components/common/MediaSlide';
-import MediaReviews from './MediaReviews';
+import { useEffect, useMemo, useState } from "react";
+import { Box, Button, Chip, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
+import FavoriteRoundedIcon from "@mui/icons-material/FavoriteRounded";
+import FavoriteBorderRoundedIcon from "@mui/icons-material/FavoriteBorderRounded";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
+import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import { toast } from "react-toastify";
+import dayjs from "dayjs";
+import CircularRate from "../components/common/CircularRate";
+import Section from "../components/common/Section";
+import ImageHeader from "../components/common/ImageHeader";
+import MediaSlide from "../components/common/MediaSlide";
+import CastSlide from "../components/media/CastSlide";
+import VideoGallery from "../components/media/VideoGallery";
+import ImageGallery from "../components/media/ImageGallery";
+import TrailerDialog from "../components/media/TrailerDialog";
+import MediaReviews from "../components/media/MediaReviews";
+import WatchProviders from "../components/media/WatchProviders";
+import MediaFacts from "../components/media/MediaFacts";
+import SeasonsSlide from "../components/media/SeasonsSlide";
+import ShareButton from "../components/common/ShareButton";
+import { addRecentlyViewed } from "../utils/recentlyViewed";
+import uiConfigs from "../configs/ui.configs";
+import tmdbConfigs from "../api/configs/tmdb.configs";
+import mediaApi from "../api/modules/media.api";
+import favoriteApi from "../api/modules/favorite.api";
+import { setGlobalLoading } from "../redux/features/globalLoadingSlice";
+import { setAuthModalOpen } from "../redux/features/authModalSlice";
+import { setAppState } from "../redux/features/appStateSlice";
+import { addFavorite, removeFavorite } from "../redux/features/userSlice";
+import favoriteUtil from "../utils/favorite.util";
+import usePageTitle from "../hooks/usePageTitle";
+import NotFound from "./NotFound";
 
+const formatRuntime = (minutes) => {
+    if (!minutes) return null;
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h ? `${h}h ${m}m` : `${m}m`;
+};
+
+const MetaItem = ({ icon, children }) => (
+    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: "text.secondary" }}>
+        {icon}
+        <Typography fontWeight={500} fontSize={15}>{children}</Typography>
+    </Stack>
+);
+
+const DetailSkeleton = () => (
+    <>
+        <Skeleton variant="rectangular" sx={{ height: { xs: "52vh", md: "70vh" }, minHeight: 340, maxHeight: 720 }} />
+        <Box sx={{ ...uiConfigs.style.mainContent, marginTop: { xs: "-8rem", md: "-16rem" }, position: "relative" }}>
+            <Stack direction={{ xs: "column", md: "row" }} spacing={4} alignItems={{ xs: "center", md: "flex-start" }}>
+                <Skeleton variant="rounded" sx={{ width: { xs: "60%", sm: 260, md: 300 }, height: "auto", aspectRatio: "2 / 3", flexShrink: 0, borderRadius: 4 }} />
+                <Box sx={{ flexGrow: 1, width: "100%", paddingTop: { md: 10 } }}>
+                    <Skeleton sx={{ fontSize: "3rem" }} width="70%" />
+                    <Skeleton width="40%" />
+                    <Skeleton width="100%" />
+                    <Skeleton width="95%" />
+                    <Skeleton width="60%" />
+                </Box>
+            </Stack>
+        </Box>
+    </>
+);
 
 const MediaDetail = () => {
     const { mediaType, mediaId } = useParams();
     const { user, listFavorites } = useSelector((state) => state.user);
-
-    const [media, setMedia] = useState();
-    const [isFavorite, setIsFavorite] = useState(false);
-    const [onRequest, setOnRequest] = useState(false);
-    const [genres, setGenres] = useState([]);
-
     const dispatch = useDispatch();
-    const videoRef = useRef(null);
+
+    const [media, setMedia] = useState(null);
+    const [notFound, setNotFound] = useState(false);
+    const [onRequest, setOnRequest] = useState(false);
+    const [activeVideo, setActiveVideo] = useState(null);
+
+    const validType = tmdbConfigs.isMediaType(mediaType);
+    usePageTitle(media ? media.title || media.name : undefined);
 
     useEffect(() => {
-        window.scrollTo(0, 0);
+        if (validType) dispatch(setAppState(mediaType));
+    }, [mediaType, validType, dispatch]);
+
+    useEffect(() => {
+        if (!validType) return;
+        let ignore = false;
         const getMedia = async () => {
+            setMedia(null);
+            setNotFound(false);
             dispatch(setGlobalLoading(true));
             const { response, err } = await mediaApi.getDetail({ mediaType, mediaId });
+            if (ignore) return;
             dispatch(setGlobalLoading(false));
 
             if (response) {
                 setMedia(response);
-                setIsFavorite(response.isFavorite);
-                setGenres(response.genres.splice(0, 2));
+                addRecentlyViewed(response, mediaType);
+                // Seed the store so the heart is right even before the favorites list loads.
+                if (response.isFavorite && response.favoriteId) {
+                    dispatch(addFavorite({
+                        id: response.favoriteId,
+                        mediaId: String(response.id),
+                        mediaType,
+                        mediaTitle: response.title || response.name,
+                        mediaPoster: response.poster_path,
+                        mediaRate: response.vote_average
+                    }));
+                }
             }
-
-            if (err) toast.error(err.message);
+            if (err) {
+                if (err.status === 404) setNotFound(true);
+                else toast.error(err.message);
+            }
         };
-
         getMedia();
-    }, [mediaType, mediaId, dispatch])
+        return () => { ignore = true; };
+    }, [mediaType, mediaId, validType, dispatch]);
+
+    const videos = useMemo(() => {
+        const list = (media?.videos?.results ?? []).filter((v) => v.site === "YouTube");
+        // Trailers first, then teasers, then everything else.
+        const rank = (v) => (v.type === "Trailer" ? 0 : v.type === "Teaser" ? 1 : 2);
+        return [...list].sort((a, b) => rank(a) - rank(b) || Number(b.official) - Number(a.official)).slice(0, 12);
+    }, [media]);
+
+    if (!validType || notFound) return <NotFound />;
+    if (!media) return <DetailSkeleton />;
+
+    // The Redux favorites list is the single source of truth for the heart.
+    const isFavorite = Boolean(user) && favoriteUtil.check({ listFavorites, mediaId: media.id, mediaType });
+    const title = media.title || media.name;
+    const date = media.release_date || media.first_air_date;
+    const runtime = formatRuntime(media.runtime || media.episode_run_time?.[0]);
+    const trailer = videos[0];
+    const director = media.credits?.crew?.find((c) => c.job === "Director");
+    const creators = media.created_by?.map((c) => c.name).join(", ");
+
     const onFavoriteClick = async () => {
         if (!user) return dispatch(setAuthModalOpen(true));
-
         if (onRequest) return;
+        setOnRequest(true);
 
         if (isFavorite) {
-            onRemoveFavorite();
+            const favorite = favoriteUtil.find({ listFavorites, mediaId: media.id, mediaType });
+            const favoriteId = favorite?.id || media.favoriteId;
+            const { response, err } = await favoriteApi.remove({ favoriteId });
+            setOnRequest(false);
+            if (err) return toast.error(err.message);
+            if (response) {
+                dispatch(removeFavorite({ mediaId: media.id, mediaType }));
+                toast.success("Removed from favorites");
+            }
             return;
         }
 
-        setOnRequest(true);
-        const body = {
+        const { response, err } = await favoriteApi.add({
             mediaId: media.id,
-            mediaTitle: media.title || media.name,
-            mediaType: mediaType,
+            mediaTitle: title,
+            mediaType,
             mediaPoster: media.poster_path,
-            mediaRate: media.vote_average,
-        }
-
-        const { response, err } = await favoriteApi.add(body);
+            mediaRate: media.vote_average
+        });
         setOnRequest(false);
-        if (err) toast.error(err.message);
+        if (err) return toast.error(err.message);
         if (response) {
             dispatch(addFavorite(response));
-            setIsFavorite(true);
-            toast.success("Added Favorite Successfully");
-        };
+            toast.success("Added to favorites");
+        }
     };
 
-    const onRemoveFavorite = async () => {
-        if (onRequest) return;
-        setOnRequest(true);
-
-        const favorite = listFavorites.find(e => e.mediaId.toString() === mediaId.toString());
-
-        const { response, err } = await favoriteApi.remove({ favoriteId: favorite.id })
-        setOnRequest(false);
-
-        if (err) toast.error(err.message);
-
-        if (response) {
-            dispatch(removeFavorite(favorite));
-            setIsFavorite(false);
-            toast.success("Removed Favorite Successfully");
-        }
-
-    }
     return (
-        media ? (
-            <>
-                <ImageHeader imgPath={tmdbConfigs.backdropPath(media.backdrop_path || media.poster_path)} />
-                <Box sx={{
-                    color: "primary.contrastText",
-                    ...uiConfigs.style.mainContent
-                }}>
-                    {/* media content */}
+        <>
+            <ImageHeader imgPath={tmdbConfigs.backdropPath(media.backdrop_path || media.poster_path)} />
+            <Box sx={{ ...uiConfigs.style.mainContent, position: "relative", zIndex: 2 }}>
+                <Stack
+                    direction={{ xs: "column", md: "row" }}
+                    spacing={{ xs: 3, md: 5 }}
+                    alignItems={{ xs: "center", md: "flex-end" }}
+                    sx={{ marginTop: { xs: "-9rem", md: "-18rem" } }}
+                >
+                    {/* poster */}
                     <Box sx={{
-                        marginTop: { xs: "-10rem", md: "-15rem", lg: "-20rem" }
+                        width: { xs: "62%", sm: 260, md: 300, xxl: 380 },
+                        flexShrink: 0,
+                        aspectRatio: "2 / 3",
+                        borderRadius: 4,
+                        overflow: "hidden",
+                        backgroundColor: "action.hover",
+                        boxShadow: "0 30px 60px -20px rgba(0,0,0,.7)",
+                        display: "grid",
+                        placeItems: "center"
                     }}>
-                        <Box sx={{
-                            display: "flex",
-                            flexDirection: { md: "row", xs: "column" }
-                        }}>
-                            {/* poster */}
-                            <Box sx={{
-                                width: { xs: "70%", sm: "50%", md: "40%" },
-                                margin: { xs: "0 auto 2rem", md: "0 2rem 0 0" }
-                            }}>
-                                <Box
-                                    sx={{
-                                        paddingTop: "140%",
-                                        ...uiConfigs.style.backgroundImage(tmdbConfigs.posterPath(media.poster_path || media.backdrop_path))
-                                    }}
-                                />
-                            </Box>
-                            {/* poster */}
-                            {/* media info */}
-                            <Box
-                                sx={{
-                                    width: { xs: "100%", md: "60%" },
-                                    color: "text.primary"
-                                }}
-                            >
-                                <Stack spacing={5}>
-                                    {/* title */}
-                                    <Typography
-                                        variant='h4'
-                                        fontSize={{ xs: "2rem", md: "2rem", lg: "4rem" }}
-                                        fontWeight="700"
-                                        sx={{ ...uiConfigs.style.typoLines(2, "left") }}
-                                    >
-                                        {`${media.title || media.name} ${mediaType === tmdbConfigs.mediaType.movie ? media.release_date.split("-")[0] : media.first_air_date.split("-")[0]}`}
-                                    </Typography>
-                                    {/* title */}
-
-                                    {/* rate and genres */}
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                        {/* rate */}
-                                        <CircularRate value={media.vote_average} />
-                                        {/* rate */}
-                                        <Divider orientation='vertical' />
-                                        {/* genres */}
-                                        {genres.map((genre, index) => (
-                                            <Chip
-                                                label={genre.name}
-                                                variant="filled"
-                                                color="primary"
-                                                key={index}
-                                            />
-                                        ))}
-                                        {/* genres */}
-                                    </Stack>
-                                    {/* rate and genres */}
-
-                                    {/* overview */}
-                                    <Typography
-                                        variant="body1"
-                                        sx={{ ...uiConfigs.style.typoLines(5) }}
-                                    >
-                                        {media.overview}
-                                    </Typography>
-                                    {/* overview */}
-
-                                    {/* button */}
-                                    <Stack direction="row" spacing={1}>
-                                        <LoadingButton
-                                            variant="text"
-                                            sx={{
-                                                width: "max-content",
-                                                "& .MuiButton-starIcon": { marginRight: "0" }
-                                            }}
-                                            size="large"
-                                            startIcon={isFavorite ? <FavoriteIcon /> : <FavoriteBorderOutlinedIcon />}
-                                            loadingPosition="start"
-                                            loading={onRequest}
-                                            onClick={onFavoriteClick}
-                                        />
-                                        <Button
-                                            variant="contained"
-                                            sx={{ width: "max-content" }}
-                                            size="large"
-                                            startIcon={<PlayArrowIcon />}
-                                            onClick={() => videoRef.current.scrollIntoView()}
-                                        >
-                                            watch now
-                                        </Button>
-                                    </Stack>
-                                    {/* button */}
-
-                                    {/* cast */}
-                                    <Container
-                                        header="Cast"
-                                    >
-                                        <CastSlide casts={media.credits.cast} />
-                                    </Container>
-                                    {/* cast */}
-                                </Stack>
-                            </Box>
-                            {/* media info */}
-                        </Box>
+                        {media.poster_path ? (
+                            <Box component="img" src={tmdbConfigs.posterPath(media.poster_path)} alt={title}
+                                sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                        ) : (
+                            <MovieOutlinedIcon sx={{ fontSize: 72, color: "text.disabled" }} />
+                        )}
                     </Box>
-                    {/* media content */}
 
-                    {/* media videos */}
-                    <div ref={videoRef} style={{ paddingTop: "2rem" }}>
-                        <Container header="Videos">
-                            <MediaVideoSlide videos={[...media.videos.results].splice(0, 5)} />
-                        </Container>
-                    </div>
-                    {/* media videos */}
+                    {/* info */}
+                    <Stack spacing={2.5} sx={{ width: "100%", color: "text.primary", minWidth: 0 }}>
+                        <Box>
+                            <Typography
+                                variant="h2"
+                                component="h1"
+                                sx={{ fontSize: { xs: "2rem", sm: "2.6rem", lg: "3.4rem" }, lineHeight: 1.1, letterSpacing: "-0.02em" }}
+                            >
+                                {title}
+                                {date && (
+                                    <Box component="span" sx={{ color: "text.secondary", fontWeight: 500, marginLeft: 1.5, fontSize: "0.6em" }}>
+                                        ({date.split("-")[0]})
+                                    </Box>
+                                )}
+                            </Typography>
+                            {media.tagline && (
+                                <Typography color="text.secondary" sx={{ fontStyle: "italic", marginTop: 1 }}>
+                                    “{media.tagline}”
+                                </Typography>
+                            )}
+                        </Box>
 
-                    {/* media backdrop */}
-                    {media.images.backdrops.length > 0 && (
-                        <Container header="backdrops">
-                            <BackdropSlide backdrops={media.images.backdrops} />
-                        </Container>
-                    )}
-                    {/* media backdrop */}
+                        <Stack direction="row" spacing={2.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                            <Stack direction="row" spacing={1.25} alignItems="center">
+                                <CircularRate value={media.vote_average} />
+                                <Box>
+                                    <Typography fontWeight={700} lineHeight={1.2}>User score</Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        {media.vote_count?.toLocaleString()} votes
+                                    </Typography>
+                                </Box>
+                            </Stack>
+                            {date && <MetaItem icon={<CalendarMonthOutlinedIcon fontSize="small" />}>{dayjs(date).format("D MMM YYYY")}</MetaItem>}
+                            {runtime && <MetaItem icon={<AccessTimeRoundedIcon fontSize="small" />}>{runtime}</MetaItem>}
+                            {media.number_of_seasons && (
+                                <MetaItem icon={<LiveTvOutlinedIcon fontSize="small" />}>
+                                    {media.number_of_seasons} season{media.number_of_seasons > 1 ? "s" : ""} · {media.number_of_episodes} episodes
+                                </MetaItem>
+                            )}
+                        </Stack>
 
-                    {/* media Poster */}
-                    {media.images.posters.length > 0 && (
-                        <Container header="poster">
-                            <PosterSlide posters={media.images.posters} />
-                        </Container>
-                    )}
-                    {/* media Poster */}
-
-                    {/* media reviews */}
-                    <MediaReviews reviews={media.reviews} media={media} mediaType={mediaType} />
-                    {/* media reviews */}
-
-                    {/* media recommendations */}
-                    <Container header="you may also like">
-                        {media.recommend.length > 0 && (
-                            <RecommendationSlide medias={media.recommend} mediaType={mediaType} />
+                        {media.genres?.length > 0 && (
+                            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                                {media.genres.map((genre) => (
+                                    <Chip key={genre.id} label={genre.name} variant="outlined" />
+                                ))}
+                            </Stack>
                         )}
-                        {media.recommend.length === 0 && (
-                            <MediaSlide
-                                mediaType={mediaType}
-                                mediaCategory={tmdbConfigs.mediaCategory.top_rated}
-                            />
+
+                        {media.overview && (
+                            <Typography color="text.secondary" sx={{ lineHeight: 1.75, maxWidth: 860, fontSize: { md: "1.05rem" } }}>
+                                {media.overview}
+                            </Typography>
                         )}
-                    </Container>
-                    {/* media recommendations */}
+
+                        {(director || creators) && (
+                            <Typography>
+                                <Box component="span" color="text.secondary">{director ? "Director: " : "Created by: "}</Box>
+                                <Box component="span" fontWeight={600}>{director?.name || creators}</Box>
+                            </Typography>
+                        )}
+
+                        <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+                            <Button
+                                variant="contained"
+                                size="large"
+                                startIcon={<PlayArrowRoundedIcon />}
+                                onClick={() => trailer && setActiveVideo(trailer)}
+                                disabled={!trailer}
+                            >
+                                {trailer ? "Play trailer" : "No trailer available"}
+                            </Button>
+                            <Tooltip title={user ? "" : "Sign in to save favorites"}>
+                                <Button
+                                    variant="outlined"
+                                    size="large"
+                                    color={isFavorite ? "primary" : "inherit"}
+                                    startIcon={isFavorite ? <FavoriteRoundedIcon /> : <FavoriteBorderRoundedIcon />}
+                                    onClick={onFavoriteClick}
+                                    loading={onRequest}
+                                    loadingPosition="start"
+                                    sx={{ borderColor: isFavorite ? undefined : "divider" }}
+                                >
+                                    {isFavorite ? "In favorites" : "Add to favorites"}
+                                </Button>
+                            </Tooltip>
+                            <ShareButton title={title} text={media.tagline || media.overview?.slice(0, 120)} />
+                        </Stack>
+                    </Stack>
+                </Stack>
+
+                <Box sx={{
+                    display: "grid",
+                    gridTemplateColumns: { xs: "1fr", lg: "1.25fr 1fr" },
+                    gap: { xs: 2, md: 3 },
+                    marginTop: { xs: 5, md: 7 }
+                }}>
+                    <WatchProviders providers={media.watchProviders} />
+                    <MediaFacts media={media} mediaType={mediaType} />
                 </Box>
-            </>
-        ) : null
+
+                {media.credits?.cast?.length > 0 && (
+                    <Section header="Top cast">
+                        <CastSlide casts={media.credits.cast} />
+                    </Section>
+                )}
+
+                {mediaType === "tv" && media.seasons?.length > 0 && (
+                    <Section header="Seasons" subheader={`${media.number_of_seasons} season${media.number_of_seasons === 1 ? "" : "s"} · ${media.number_of_episodes} episodes`}>
+                        <SeasonsSlide seasons={media.seasons} />
+                    </Section>
+                )}
+
+                {videos.length > 0 && (
+                    <Section header="Videos" subheader="Trailers, teasers and clips">
+                        <VideoGallery videos={videos} onPlay={setActiveVideo} />
+                    </Section>
+                )}
+
+                {media.images?.backdrops?.length > 0 && (
+                    <Section header="Backdrops">
+                        <ImageGallery images={media.images.backdrops} variant="backdrop" />
+                    </Section>
+                )}
+
+                {media.images?.posters?.length > 0 && (
+                    <Section header="Posters">
+                        <ImageGallery images={media.images.posters} variant="poster" />
+                    </Section>
+                )}
+
+                <MediaReviews reviews={media.reviews} media={media} mediaType={mediaType} />
+
+                <Section header={media.recommend.length > 0 ? "You may also like" : `Top rated ${mediaType === "tv" ? "series" : "movies"}`}>
+                    {media.recommend.length > 0 ? (
+                        <MediaSlide medias={media.recommend} mediaType={mediaType} />
+                    ) : (
+                        <MediaSlide mediaType={mediaType} mediaCategory={tmdbConfigs.mediaCategory.top_rated} />
+                    )}
+                </Section>
+            </Box>
+            <TrailerDialog video={activeVideo} onClose={() => setActiveVideo(null)} />
+        </>
     );
 };
 

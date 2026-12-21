@@ -1,31 +1,30 @@
-import { Box, useTheme } from '@mui/material';
-import uiConfigs from '../../configs/ui.configs';
+import { Box, useTheme } from "@mui/material";
+import uiConfigs from "../../configs/ui.configs";
 
+// Full-bleed backdrop behind the media detail header.
 const ImageHeader = ({ imgPath }) => {
     const theme = useTheme();
     return (
-        <Box
-            sx={{
-                zIndex: "-1",
-                position: "relative",
-                paddingTop: { xs: "60%", sm: "40%", md: "35%" },
-                backgroundPosition: "top",
-                backgroundSize: "cover",
-                backgroundImage: `url(${imgPath})`,
-                backgroundAttachment: "fixed",
-                "&::before": {
-                    content: '""',
-                    position: "absolute",
-                    left: 0,
-                    bottom: 0,
-                    width: "100%",
-                    height: "100%",
-                    pointerEvents: "none",
-                    ...uiConfigs.style.gradientBgImage[theme.palette.mode]
-                }
-            }}
-        />
-    )
-}
+        <Box sx={{
+            position: "relative",
+            height: { xs: "52vh", md: "70vh" },
+            minHeight: 340,
+            maxHeight: 720,
+            overflow: "hidden",
+            backgroundColor: "action.hover"
+        }}>
+            {imgPath && (
+                <Box
+                    component="img"
+                    src={imgPath}
+                    alt=""
+                    sx={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top", display: "block" }}
+                />
+            )}
+            <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(to bottom, rgba(0,0,0,.45), transparent 30%)" }} />
+            <Box sx={{ position: "absolute", inset: 0, ...uiConfigs.style.gradientBgImage[theme.palette.mode] }} />
+        </Box>
+    );
+};
 
 export default ImageHeader;

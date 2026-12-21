@@ -1,37 +1,19 @@
-import privateClient from "../client/private.client";
-import publicClient from "../client/public.client";
-
-const mediaEndPoints = {
-    list: ({ mediaType, mediaCategory, page }) => `${mediaType}/${mediaCategory}?page=${page}`,
-    detail: ({ mediaType, mediaId }) => `${mediaType}/detail/${mediaId}`,
-    search: ({ mediaType, query, page }) => `${mediaType}/search?query=${query}&page=${page}`,
-};
+import { privateClient, publicClient, request } from "../client/client";
 
 const mediaApi = {
-    getList: async ({ mediaType, mediaCategory, page }) => {
-        try {
-            const response = await publicClient.get(
-                mediaEndPoints.list({ mediaType, mediaCategory, page })
-            );
-            return { response };
-        } catch (err) { return { err }; }
-    },
-    getDetail: async ({ mediaType, mediaId }) => {
-        try {
-            const response = await privateClient.get(
-                mediaEndPoints.detail({ mediaType, mediaId })
-            );
-            return { response };
-        } catch (err) { return { err }; }
-    },
-    search: async ({ mediaType, query, page }) => {
-        try {
-            const response = await publicClient.get(
-                mediaEndPoints.search({ mediaType, query, page })
-            );
-            return { response };
-        } catch (err) { return { err }; }
-    }
-}
+    getList: ({ mediaType, mediaCategory, page = 1 }) => request(
+        publicClient.get(`${mediaType}/${mediaCategory}`, { params: { page } })
+    ),
+    discover: ({ mediaType, genre, sort = "popular", page = 1 }) => request(
+        publicClient.get(`${mediaType}/discover`, { params: { genre, sort, page } })
+    ),
+    // Uses the private client so the response includes the user's favourite state.
+    getDetail: ({ mediaType, mediaId }) => request(
+        privateClient.get(`${mediaType}/detail/${mediaId}`)
+    ),
+    search: ({ mediaType, query, page = 1, signal }) => request(
+        publicClient.get(`${mediaType}/search`, { params: { query, page }, signal })
+    )
+};
 
 export default mediaApi;

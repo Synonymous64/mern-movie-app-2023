@@ -1,48 +1,11 @@
-import privateClient from "../client/private.client";
-
-const favoriteEndpoints = {
-    list: "user/favorites",
-    add: "user/favorites",
-    remove: ({ favoriteId }) => `user/favorites/${favoriteId}`
-};
+import { privateClient, request } from "../client/client";
 
 const favoriteApi = {
-    getList: async () => {
-        try {
-            const response = await privateClient.get(favoriteEndpoints.list);
-
-            return { response };
-        } catch (err) { return { err }; }
-    },
-    add: async ({
-        mediaId,
-        mediaType,
-        mediaTitle,
-        mediaPoster,
-        mediaRate
-    }) => {
-        try {
-            const response = await privateClient.post(
-                favoriteEndpoints.add,
-                {
-                    mediaId,
-                    mediaType,
-                    mediaTitle,
-                    mediaPoster,
-                    mediaRate
-                }
-            );
-
-            return { response };
-        } catch (err) { return { err }; }
-    },
-    remove: async ({ favoriteId }) => {
-        try {
-            const response = await privateClient.delete(favoriteEndpoints.remove({ favoriteId }));
-
-            return { response };
-        } catch (err) { return { err }; }
-    }
+    getList: () => request(privateClient.get("user/favorites")),
+    add: ({ mediaId, mediaType, mediaTitle, mediaPoster, mediaRate }) => request(
+        privateClient.post("user/favorites", { mediaId, mediaType, mediaTitle, mediaPoster, mediaRate })
+    ),
+    remove: ({ favoriteId }) => request(privateClient.delete(`user/favorites/${favoriteId}`))
 };
 
 export default favoriteApi;

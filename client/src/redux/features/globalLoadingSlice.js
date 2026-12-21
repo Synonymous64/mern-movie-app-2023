@@ -1,14 +1,12 @@
-import { createSlice } from '@reduxjs/toolkit';
+import { createSlice } from "@reduxjs/toolkit";
 
 export const globalLoadingSlice = createSlice({
-    name: "AuthModal",
-    initialState: {
-        globalLoading: false,
-    },
+    name: "GlobalLoading",
+    initialState: { globalLoading: false },
     reducers: {
         setGlobalLoading: (state, action) => {
             state.globalLoading = action.payload;
-        },
+        }
     }
 });
 

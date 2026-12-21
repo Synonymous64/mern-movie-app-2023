@@ -1,160 +1,140 @@
-import { LoadingButton } from "@mui/lab";
-import { Box, Button, Divider, Stack, Typography } from '@mui/material';
-import dayjs from 'dayjs';
+import usePageTitle from "../hooks/usePageTitle";
 import { useEffect, useState } from "react";
-import { useDispatch } from "react-redux";
+import { Box, Button, IconButton, Paper, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import RateReviewOutlinedIcon from "@mui/icons-material/RateReviewOutlined";
+import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
+import dayjs from "dayjs";
 import { toast } from "react-toastify";
-import { Link } from 'react-router-dom';
+import { Link } from "react-router-dom";
 import tmdbConfigs from "../api/configs/tmdb.configs";
 import reviewApi from "../api/modules/review.api";
-import Container from "../components/common/Container";
+import PageHeader from "../components/common/PageHeader";
+import EmptyState from "../components/common/EmptyState";
 import uiConfigs from "../configs/ui.configs";
-import { setGlobalLoading } from "../redux/features/globalLoadingSlice";
-import DeleteIcon from "@mui/icons-material/Delete";
 import { routesGen } from "../routes/routes";
 
-const ReviewItem = ({ review, onRemoved }) => {
+const PAGE_SIZE = 8;
 
+const ReviewItem = ({ review, onRemoved }) => {
     const [onRequest, setOnRequest] = useState(false);
+    const to = routesGen.mediaDetail(review.mediaType, review.mediaId);
 
     const onRemove = async () => {
         if (onRequest) return;
         setOnRequest(true);
         const { response, err } = await reviewApi.remove({ reviewId: review.id });
         setOnRequest(false);
-
         if (err) toast.error(err.message);
-        if (response) {
-            toast.success("Remove Review success");
-            onRemoved(review.id);
-        }
+        if (response) onRemoved(review.id);
     };
 
     return (
-        <Box sx={{
-            position: "relative",
-            display: "flex",
-            flexDirection: { xs: "column", md: "row" },
-            padding: 1,
-            opacity: onRequest ? 0.6 : 1,
-            "&:hover": {
-                backgroundColor: "background.paper"
-            }
-        }}>
-            <Box sx={{ width: { xs: 0, md: "10%" } }}>
-                <Link
-                    to={routesGen.mediaDetail(review.mediaType, review.mediaid)}
-                    style={{ color: "unset", textDecoration: "none" }}
+        <Paper variant="outlined" sx={{ padding: { xs: 2, md: 2.5 }, borderRadius: 3, opacity: onRequest ? 0.5 : 1, transition: "opacity .2s" }}>
+            <Stack direction="row" spacing={{ xs: 2, md: 3 }}>
+                <Box
+                    component={Link}
+                    to={to}
+                    sx={{
+                        width: { xs: 72, md: 96 },
+                        flexShrink: 0,
+                        aspectRatio: "2 / 3",
+                        borderRadius: 2,
+                        overflow: "hidden",
+                        backgroundColor: "action.hover",
+                        display: "grid",
+                        placeItems: "center"
+                    }}
                 >
-                    <Box sx={{
-                        paddingTop: "160%",
-                        ...uiConfigs.style.backgroundImage(tmdbConfigs.posterPath(review.mediaPoster))
-                    }} />
-                </Link>
-            </Box>
-            <Box sx={{
-                width: { xs: "100%", md: "80%" },
-                padding: { xs: 0, md: "0 2rem" }
-            }}>
-                <Stack spacing={2}>
-                    <Link
-                        to={routesGen.mediaDetail(review.mediaType, review.mediaid)}
-                        style={{ color: "unset", textDecoration: "none" }}
-                    >
-                        <Typography
-                            variant="h6"
-                            sx={{ ...uiConfigs.style.typoLines(1, "left") }}
-                        >
-                            {review.mediaTitle}
-                        </Typography>
-                    </Link>
-                    <Typography variant="caption">
-                        {dayjs(review.createdAt).format("DD-MM-YYYY HH:mm:ss")}
+                    {review.mediaPoster ? (
+                        <Box component="img" src={tmdbConfigs.posterSmallPath(review.mediaPoster)} alt={review.mediaTitle} loading="lazy"
+                            sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    ) : (
+                        <MovieOutlinedIcon sx={{ color: "text.disabled" }} />
+                    )}
+                </Box>
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                                component={Link}
+                                to={to}
+                                variant="h6"
+                                sx={{ display: "block", "&:hover": { color: "primary.main" }, ...uiConfigs.style.typoLines(1) }}
+                            >
+                                {review.mediaTitle}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                {review.mediaType === "tv" ? "TV Series" : "Movie"} · {dayjs(review.createdAt).format("D MMM YYYY, HH:mm")}
+                            </Typography>
+                        </Box>
+                        <Tooltip title="Delete review">
+                            <IconButton onClick={onRemove} disabled={onRequest} aria-label="Delete review" size="small">
+                                <DeleteOutlineRoundedIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                    </Stack>
+                    <Typography sx={{ marginTop: 1.25, whiteSpace: "pre-line", wordBreak: "break-word", lineHeight: 1.7 }}>
+                        {review.content}
                     </Typography>
-                    <Typography>{review.content}</Typography>
-                </Stack>
-            </Box>
-            <LoadingButton
-                variant="contained"
-                sx={{
-                    position: { xs: "relative", md: "absolute" },
-                    right: { xs: 0, md: "10px" },
-                    marginTop: { xs: 2, md: 0 },
-                    width: "max-content"
-                }}
-                startIcon={<DeleteIcon />}
-                loadingPosition="start"
-                loading={onRequest}
-                onClick={onRemove}
-            >
-                remove
-            </LoadingButton>
-        </Box>
+                </Box>
+            </Stack>
+        </Paper>
     );
 };
 
 const ReviewList = () => {
+    usePageTitle("My reviews");
     const [reviews, setReviews] = useState([]);
-    const [filteredReviews, setFilteredReviews] = useState([]);
-    const [page, setPage] = useState(1);
-    const [count, setCount] = useState(0);
-
-    const dispatch = useDispatch();
-
-    const skip = 2;
+    const [loading, setLoading] = useState(true);
+    const [visible, setVisible] = useState(PAGE_SIZE);
 
     useEffect(() => {
         const getReviews = async () => {
-            dispatch(setGlobalLoading(true));
             const { response, err } = await reviewApi.getList();
-            dispatch(setGlobalLoading(false));
-
+            setLoading(false);
             if (err) toast.error(err.message);
-            if (response) {
-                setCount(response.length);
-                setReviews([...response]);
-                setFilteredReviews([...response].splice(0, skip));
-            }
+            if (response) setReviews(response);
         };
-
         getReviews();
     }, []);
 
-    const onLoadMore = () => {
-        setFilteredReviews([...filteredReviews, ...[...reviews].splice(page * skip, skip)]);
-        setPage(page + 1);
-    };
-
     const onRemoved = (id) => {
-        const newReviews = [...reviews].filter(e => e.id !== id);
-        setReviews(newReviews);
-        setFilteredReviews([...newReviews].splice(0, page * skip));
-        setCount(count - 1);
+        setReviews((list) => list.filter((e) => e.id !== id));
+        toast.success("Review deleted");
     };
 
     return (
-        <Box
-            sx={{ ...uiConfigs.style.mainContent }}
-        >
-            <Container header={`Your Reviews (${count})`}>
-                <Stack spacing={2}>
-                    {filteredReviews.map((item) => (
-                        <Box key={item.id}>
-                            <ReviewItem review={item} onRemoved={onRemoved} />
-                            <Divider sx={{
-                                display: { xs: "block", md: "none" }
-                            }} />
-                        </Box>
+        <>
+            <PageHeader
+                title="My reviews"
+                subtitle={loading ? "Loading…" : `${reviews.length} ${reviews.length === 1 ? "review" : "reviews"} written`}
+            />
+            <Box sx={{ ...uiConfigs.style.mainContent, marginTop: 3 }}>
+                <Stack spacing={2} sx={{ maxWidth: 1100 }}>
+                    {loading && Array.from({ length: 3 }).map((_, i) => (
+                        <Skeleton key={i} variant="rounded" height={160} />
                     ))}
-                    {filteredReviews.length < reviews.length && (
-                        <Button onClick={onLoadMore}>
-                            load more
+                    {!loading && reviews.length === 0 && (
+                        <EmptyState
+                            icon={<RateReviewOutlinedIcon />}
+                            title="No reviews yet"
+                            description="Open any movie or series and share what you thought of it."
+                            action={{ label: "Find something to review", to: "/" }}
+                        />
+                    )}
+                    {reviews.slice(0, visible).map((item) => (
+                        <ReviewItem key={item.id} review={item} onRemoved={onRemoved} />
+                    ))}
+                    {visible < reviews.length && (
+                        <Button onClick={() => setVisible((v) => v + PAGE_SIZE)} sx={{ alignSelf: "center" }} variant="outlined">
+                            Load more
                         </Button>
                     )}
                 </Stack>
-            </Container>
-        </Box>
-    )
-}
+            </Box>
+        </>
+    );
+};
 
 export default ReviewList;

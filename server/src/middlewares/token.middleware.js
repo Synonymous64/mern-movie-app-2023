@@ -3,19 +3,11 @@ import responseHandler from "../handlers/response.handler.js";
 import userModel from "../models/user.model.js";
 
 const tokenDecode = (req) => {
+    const bearerHeader = req.headers.authorization;
+    if (!bearerHeader?.startsWith("Bearer ")) return false;
+
     try {
-        const bearerHeader = req.headers["authorization"];
-
-        if (bearerHeader) {
-            const token = bearerHeader.split(" ")[1];
-
-            return jsonwebtoken.verify(
-                token,
-                process.env.TOKEN_SECRET
-            );
-        }
-
-        return false;
+        return jsonwebtoken.verify(bearerHeader.slice(7), process.env.TOKEN_SECRET);
     } catch {
         return false;
     }
@@ -23,15 +15,12 @@ const tokenDecode = (req) => {
 
 const auth = async (req, res, next) => {
     const tokenDecoded = tokenDecode(req);
-
     if (!tokenDecoded) return responseHandler.unauthorize(res);
 
     const user = await userModel.findById(tokenDecoded.data);
-
     if (!user) return responseHandler.unauthorize(res);
 
     req.user = user;
-
     next();
 };
 

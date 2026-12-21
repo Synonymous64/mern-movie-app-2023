@@ -1,51 +1,11 @@
-import privateClient from "../client/private.client";
-
-const reviewEndpoints = {
-    list: "reviews",
-    add: "reviews",
-    remove: ({ reviewId }) => `reviews/${reviewId}`
-};
+import { privateClient, request } from "../client/client";
 
 const reviewApi = {
-    add: async ({
-        mediaId,
-        mediaType,
-        mediaTitle,
-        mediaPoster,
-        content
-    }) => {
-        try {
-            const response = await privateClient.post(
-                reviewEndpoints.add,
-                {
-                    mediaId,
-                    mediaType,
-                    mediaTitle,
-                    mediaPoster,
-                    content
-                }
-            );
-            return { response };
-        } catch (err) {
-            return { err };
-        }
-    },
-    remove: async ({ reviewId }) => {
-        try {
-            const response = await privateClient.delete(reviewEndpoints.remove({ reviewId }));
-            return { response };
-        } catch (err) {
-            return { err };
-        }
-    },
-    getList: async () => {
-        try {
-            const response = await privateClient.get(reviewEndpoints.list);
-            return { response };
-        } catch (err) {
-            return { err };
-        }
-    },
-}
+    add: ({ mediaId, mediaType, mediaTitle, mediaPoster, content }) => request(
+        privateClient.post("reviews", { mediaId, mediaType, mediaTitle, mediaPoster, content })
+    ),
+    remove: ({ reviewId }) => request(privateClient.delete(`reviews/${reviewId}`)),
+    getList: () => request(privateClient.get("reviews"))
+};
 
 export default reviewApi;

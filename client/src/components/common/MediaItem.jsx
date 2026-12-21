@@ -1,137 +1,149 @@
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import { Box, Button, Stack, Typography } from "@mui/material";
-import { useEffect, useState } from "react";
+import { Box, Skeleton, Typography } from "@mui/material";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import FavoriteRoundedIcon from "@mui/icons-material/FavoriteRounded";
+import MovieOutlinedIcon from "@mui/icons-material/MovieOutlined";
+import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
+import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import tmdbConfigs from "../../api/configs/tmdb.configs";
 import uiConfigs from "../../configs/ui.configs";
 import { routesGen } from "../../routes/routes";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import CircularRate from "./CirculateRate";
-import { useSelector } from "react-redux";
-import favoriteUtils from '../../utils/favorite.util'
+import favoriteUtil from "../../utils/favorite.util";
+import RatingBadge from "./RatingBadge";
+
+const typeLabel = { movie: "Movie", tv: "TV Series" };
+
+export const MediaItemSkeleton = () => (
+    <Box>
+        <Skeleton variant="rounded" sx={{ width: "100%", height: "auto", aspectRatio: "2 / 3" }} />
+        <Skeleton width="80%" sx={{ marginTop: 1 }} />
+        <Skeleton width="40%" />
+    </Box>
+);
 
 const MediaItem = ({ media, mediaType }) => {
     const { listFavorites } = useSelector((state) => state.user);
 
-    const [title, setTitle] = useState("");
-    const [posterPath, setPosterPath] = useState("");
-    const [releaseDate, setReleaseDate] = useState(null);
-    const [rate, setRate] = useState(null);
+    const isPerson = mediaType === "people" || mediaType === "person";
+    const id = media.mediaId || media.id;
+    const title = media.title || media.name || media.mediaTitle;
+    const poster = isPerson
+        ? tmdbConfigs.posterSmallPath(media.profile_path)
+        : tmdbConfigs.posterSmallPath(media.poster_path || media.mediaPoster);
+    const year = tmdbConfigs.releaseYear(media);
+    const rate = media.vote_average ?? media.mediaRate;
+    const isFavorite = !isPerson && favoriteUtil.check({ listFavorites, mediaId: id, mediaType });
 
-    useEffect(() => {
-        setTitle(media.title || media.name || media.mediaTitle);
-
-        setPosterPath(tmdbConfigs.posterPath(media.poster_path || media.backdrop_path || media.mediaPoster || media.profile_path));
-
-        if (mediaType === tmdbConfigs.mediaType.movie) {
-            setReleaseDate(media.release_date && media.release_date.split("-")[0]);
-        } else {
-            setReleaseDate(media.first_air_date && media.first_air_date.split("-")[0]);
-        }
-
-        setRate(media.vote_average || media.mediaRate);
-    }, [media, mediaType]);
+    const subtitle = isPerson
+        ? media.character || media.known_for_department
+        : [year, typeLabel[mediaType]].filter(Boolean).join(" · ");
 
     return (
-        <Link to={mediaType !== "people" ? routesGen.mediaDetail(mediaType, media.mediaId || media.id) : routesGen.person(media.id)}>
-            <Box sx={{
-                ...uiConfigs.style.backgroundImage(posterPath),
-                paddingTop: "160%",
-                "&:hover .media-info": { opacity: 1, bottom: 0 },
-                "&:hover .media-back-drop, &:hover .media-play-btn": { opacity: 1 },
-                color: "primary.contrastText"
-            }}>
-                {/* movie or tv item */}
-                {mediaType !== "people" && (
-                    <>
-                        {favoriteUtils.check({ listFavorites, mediaId: media.id }) && (
-                            <FavoriteIcon
-                                color="primary"
-                                sx={{
-                                    position: "absolute",
-                                    top: 2,
-                                    right: 2,
-                                    fontSize: "2rem"
-                                }}
-                            />
-                        )}
-                        <Box className="media-back-drop" sx={{
-                            opacity: { xs: 1, md: 0 },
-                            transition: "all 0.3s ease",
-                            width: "100%",
-                            height: "100%",
-                            position: "absolute",
-                            top: 0,
-                            left: 0,
-                            backgroundImage: "linear-gradient(to top, rgba(0,0,0,1), rgba(0,0,0,0))"
-                        }} />
-                        <Button
-                            className="media-play-btn"
-                            variant="contained"
-                            startIcon={<PlayArrowIcon />}
-                            sx={{
-                                display: { xs: "none", md: "flex" },
-                                opacity: 0,
-                                transition: "all 0.3s ease",
-                                position: "absolute",
-                                top: "50%",
-                                left: "50%",
-                                transform: "translate(-50%, -50%)",
-                                "& .MuiButton-startIcon": { marginRight: "-4px" }
-                            }}
-                        />
-                        <Box
-                            className="media-info"
-                            sx={{
-                                transition: "all 0.3s ease",
-                                opacity: { xs: 1, md: 0 },
-                                position: "absolute",
-                                bottom: { xs: 0, md: "-20px" },
-                                width: "100%",
-                                height: "max-content",
-                                boxSizing: "border-box",
-                                padding: { xs: "10px", md: "2rem 1rem" }
-                            }}
-                        >
-                            <Stack spacing={{ xs: 1, md: 2 }}>
-                                {rate && <CircularRate value={rate} />}
-
-                                <Typography>{releaseDate}</Typography>
-
-                                <Typography
-                                    variant="body1"
-                                    fontWeight="700"
-                                    sx={{
-                                        fontSize: "1rem",
-                                        ...uiConfigs.style.typoLines(1, "left")
-                                    }}
-                                >
-                                    {title}
-                                </Typography>
-                            </Stack>
-                        </Box>
-                    </>
-                )}
-                {/* movie or tv item */}
-
-                {/* people */}
-                {mediaType === "people" && (
-                    <Box sx={{
-                        position: "absolute",
-                        width: "100%",
-                        height: "max-content",
-                        bottom: 0,
-                        padding: "10px",
-                        backgroundColor: "rgba(0,0,0,0.6)"
-                    }}>
-                        <Typography sx={{ ...uiConfigs.style.typoLines(1, "left") }}>
-                            {media.name}
-                        </Typography>
+        <Box
+            component={Link}
+            to={isPerson ? routesGen.person(id) : routesGen.mediaDetail(mediaType, id)}
+            sx={{
+                display: "block",
+                outline: "none",
+                "&:hover .media-poster, &:focus-visible .media-poster": {
+                    transform: "translateY(-4px)",
+                    boxShadow: (t) => `0 18px 40px -16px ${t.palette.mode === "dark" ? "#000" : "rgba(0,0,0,.45)"}`
+                },
+                "&:focus-visible .media-poster": { outline: (t) => `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+                "&:hover .media-img": { transform: "scale(1.06)" },
+                "&:hover .media-overlay": { opacity: 1 },
+                "&:hover .media-title": { color: "primary.main" }
+            }}
+        >
+            <Box
+                className="media-poster"
+                sx={{
+                    position: "relative",
+                    aspectRatio: "2 / 3",
+                    borderRadius: 3,
+                    overflow: "hidden",
+                    backgroundColor: "action.hover",
+                    transition: "transform .3s ease, box-shadow .3s ease"
+                }}
+            >
+                {poster ? (
+                    <Box
+                        component="img"
+                        className="media-img"
+                        src={poster}
+                        alt={title}
+                        loading="lazy"
+                        decoding="async"
+                        sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block", transition: "transform .5s ease" }}
+                    />
+                ) : (
+                    <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "text.disabled" }}>
+                        {isPerson ? <PersonOutlineRoundedIcon sx={{ fontSize: 56 }} /> : <MovieOutlinedIcon sx={{ fontSize: 56 }} />}
                     </Box>
                 )}
-                {/* people */}
+
+                {!isPerson && (
+                    <>
+                        <Box
+                            className="media-overlay"
+                            sx={{
+                                position: "absolute",
+                                inset: 0,
+                                opacity: 0,
+                                transition: "opacity .3s ease",
+                                display: { xs: "none", md: "grid" },
+                                placeItems: "center",
+                                background: "linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,.1))"
+                            }}
+                        >
+                            <Box sx={{
+                                width: 54,
+                                height: 54,
+                                borderRadius: "50%",
+                                display: "grid",
+                                placeItems: "center",
+                                color: "#fff",
+                                backgroundColor: "primary.main",
+                                boxShadow: "0 8px 24px rgba(0,0,0,.4)"
+                            }}>
+                                <PlayArrowRoundedIcon sx={{ fontSize: 32 }} />
+                            </Box>
+                        </Box>
+                        <RatingBadge value={rate} sx={{ position: "absolute", top: 8, left: 8 }} />
+                        {isFavorite && (
+                            <Box sx={{
+                                position: "absolute",
+                                top: 8,
+                                right: 8,
+                                width: 30,
+                                height: 30,
+                                borderRadius: "50%",
+                                display: "grid",
+                                placeItems: "center",
+                                backgroundColor: "rgba(10,10,15,0.72)",
+                                backdropFilter: "blur(6px)"
+                            }}>
+                                <FavoriteRoundedIcon sx={{ fontSize: 17, color: "primary.main" }} />
+                            </Box>
+                        )}
+                    </>
+                )}
             </Box>
-        </Link>
+
+            <Typography
+                className="media-title"
+                fontWeight={600}
+                sx={{ marginTop: 1.25, fontSize: "0.95rem", transition: "color .2s", ...uiConfigs.style.typoLines(1) }}
+                title={title}
+            >
+                {title}
+            </Typography>
+            {subtitle && (
+                <Typography variant="caption" color="text.secondary" sx={{ ...uiConfigs.style.typoLines(1) }}>
+                    {subtitle}
+                </Typography>
+            )}
+        </Box>
     );
 };
 

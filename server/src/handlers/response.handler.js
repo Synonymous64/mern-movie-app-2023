@@ -2,28 +2,26 @@ const responseWithData = (res, statusCode, data) => res.status(statusCode).json(
 
 const error = (res) => responseWithData(res, 500, {
     status: 500,
-    message: "Oops, Something went wrong!"
+    message: "Oops! Something went wrong."
 });
 
 const badrequest = (res, message) => responseWithData(res, 400, {
     status: 400,
-    message,
+    message
 });
 
-const ok = (res, data) => responseWithData(res, 200, data);
+const ok = (res, data = { status: 200 }) => responseWithData(res, 200, data);
 
 const created = (res, data) => responseWithData(res, 201, data);
 
 const unauthorize = (res) => responseWithData(res, 401, {
     status: 401,
-    message: "unauthorize",
+    message: "Unauthorized"
 });
 
-const notfound = (res) => responseWithData(res, 404, {
+const notfound = (res, message = "Resource not found") => responseWithData(res, 404, {
     status: 404,
-    message: "Resource not found",
+    message
 });
 
-export default {
-    error, badrequest, ok, created, unauthorize, notfound
-}
+export default { error, badrequest, ok, created, unauthorize, notfound };

@@ -1,75 +1,49 @@
+import { lazy } from "react";
 import ProtectedPage from "../components/common/ProtectedPage";
-import FavoriteList from "../pages/FavoriteList";
-import HomePage from "../pages/HomePage";
-import MediaDetail from "../pages/MediaDetail";
-import MediaList from "../pages/MediaList";
-import MediaSearch from "../pages/MediaSearch";
-import PasswordUpdate from "../pages/PasswordUpdate";
-import PersonDetail from "../pages/PersonDetail";
-import ReviewList from "../pages/ReviewList";
+
+const HomePage = lazy(() => import("../pages/HomePage"));
+const MediaList = lazy(() => import("../pages/MediaList"));
+const MediaDetail = lazy(() => import("../pages/MediaDetail"));
+const MediaSearch = lazy(() => import("../pages/MediaSearch"));
+const PersonDetail = lazy(() => import("../pages/PersonDetail"));
+const FavoriteList = lazy(() => import("../pages/FavoriteList"));
+const ReviewList = lazy(() => import("../pages/ReviewList"));
+const PasswordUpdate = lazy(() => import("../pages/PasswordUpdate"));
+const NotFound = lazy(() => import("../pages/NotFound"));
 
 export const routesGen = {
     home: "/",
-    mediaList: (type) => `/${type}`,
+    mediaList: (type, category) => `/${type}${category ? `?category=${category}` : ""}`,
     mediaDetail: (type, id) => `/${type}/${id}`,
     mediaSearch: "/search",
     person: (id) => `/person/${id}`,
     favoriteList: "/favorites",
     reviewList: "/reviews",
-    passwordUpdate: "password-update"
+    passwordUpdate: "/password-update"
 };
 
 const routes = [
-    {
-        index: true,
-        element: <HomePage />,
-        state: "home",
-    },
-    {
-        path: "/person/:personId",
-        element: <PersonDetail />,
-        state: "person.detail",
-    },
-    {
-        path: "/search",
-        element: <MediaSearch />,
-        state: "search",
-    },
+    { index: true, element: <HomePage />, state: "home" },
+    { path: "/person/:personId", element: <PersonDetail />, state: "person.detail" },
+    { path: "/search", element: <MediaSearch />, state: "search" },
     {
         path: "/password-update",
-        element: (
-            <ProtectedPage>
-                <PasswordUpdate />
-            </ProtectedPage>
-        ),
-        state: "password.update",
+        element: <ProtectedPage><PasswordUpdate /></ProtectedPage>,
+        state: "password.update"
     },
     {
         path: "/favorites",
-        element: (
-            <ProtectedPage>
-                <FavoriteList />
-            </ProtectedPage>
-        ),
-        state: "favorites",
+        element: <ProtectedPage><FavoriteList /></ProtectedPage>,
+        state: "favorites"
     },
     {
         path: "/reviews",
-        element: (
-            <ProtectedPage>
-                <ReviewList />
-            </ProtectedPage>
-        ),
-        state: "reviews",
+        element: <ProtectedPage><ReviewList /></ProtectedPage>,
+        state: "reviews"
     },
-    {
-        path: "/:mediaType",
-        element: <MediaList />,
-    },
-    {
-        path: "/:mediaType/:mediaId",
-        element: <MediaDetail />
-    }
+    { path: "/:mediaType", element: <MediaList /> },
+    { path: "/:mediaType/:mediaId", element: <MediaDetail /> },
+    { path: "*", element: <NotFound />, state: "notfound" }
 ];
 
 export default routes;

@@ -1,15 +1,7 @@
-import publicClient from "../client/public.client";
-
-const genreEndpoints = {
-    list: ({ mediaType }) => `${mediaType}/genres`
-};
+import { publicClient, request } from "../client/client";
 
 const genreApi = {
-    getList: async ({ mediaType }) => {
-        try {
-            const response = await publicClient.get(genreEndpoints.list({ mediaType }));
-            return { response };
-        } catch (err) { return { err }; }
-    }
-}
+    getList: ({ mediaType }) => request(publicClient.get(`${mediaType}/genres`))
+};
+
 export default genreApi;
